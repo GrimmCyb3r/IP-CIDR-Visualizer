@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IP Address & CIDR Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --teal: #1a6b7c;
+  --teal-light: #2a8fa6;
+  --orange: #d4622a;
+  --orange-light: #e8824a;
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --text: #1a1a2e;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+}
+
+body {
+  font-family: 'Space Grotesk', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1.5rem;
+}
+
+h1 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 20px;
+  box-shadow: 0 4px 40px rgba(0,0,0,0.10);
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 1200px;
+  margin-bottom: 1.5rem;
+}
+
+.card-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.card-title::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: var(--bg);
+  border-radius: 2px;
+}
+
+/* ── Inputs ── */
+.inputs {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.input-group.ip-group { flex: 0 0 220px; min-width: 180px; }
+.input-group.cidr-group { flex: 0 0 auto; }
+
+label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: block;
+}
+
+/* Unified input height so both fields align */
+.input-field-wrap {
+  display: flex;
+  align-items: center;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+  height: 52px;
+}
+.input-field-wrap:focus-within { border-color: var(--teal-light); }
+.input-field-wrap.error { border-color: #ef4444; }
+
+.input-field-wrap input {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  border: none;
+  outline: none;
+  padding: 0 0.9rem;
+  color: var(--text);
+  background: transparent;
+  height: 100%;
+  width: 100%;
+}
+
+.slash-prefix {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--muted);
+  padding: 0 0 0 0.9rem;
+  flex-shrink: 0;
+}
+
+input#cidr { width: 90px; text-align: center; }
+
+.error-msg {
+  color: #ef4444;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+  min-height: 1rem;
+}
+
+/* ── Summary Pills ── */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.pill {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 0.7rem 1.1rem;
+}
+.pill .pill-label {
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+.pill .pill-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-all;
+}
+.pill.teal .pill-value  { color: var(--teal); }
+.pill.orange .pill-value { color: var(--orange); }
+
+/* ── Bit Bar ── */
+.bit-section { margin-bottom: 1.5rem; }
+.bit-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.7rem;
+}
+
+/* Scale bits to fill container without scrolling */
+.bit-bar-scaler {
+  width: 100%;
+  overflow: hidden;
+}
+
+.bit-bar {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.octet-group {
+  display: flex;
+  flex: 1;
+}
+
+.dot-sep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--text);
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.bit {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.1s, filter 0.15s;
+  user-select: none;
+  margin: 0 1px;
+}
+.bit:hover { transform: translateY(-3px); filter: brightness(1.12); }
+.bit:active { transform: translateY(0); }
+.bit.network { background: var(--teal); }
+.bit.host    { background: var(--orange); }
+.bit .bit-val    { font-family: 'JetBrains Mono', monospace; font-size: clamp(0.55rem, 1.1vw, 0.85rem); font-weight: 800; color: white; }
+.bit .bit-weight { font-family: 'JetBrains Mono', monospace; font-size: clamp(0.38rem, 0.7vw, 0.5rem); color: rgba(255,255,255,0.6); margin-top: 1px; }
+
+/* ── Legend ── */
+.legend { display: flex; gap: 1.5rem; align-items: center; margin-top: 0.8rem; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+.legend-box  { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.legend-box.network { background: var(--teal); }
+.legend-box.host    { background: var(--orange); }
+
+/* ── Binary display ── */
+.binary-display {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: clamp(0.78rem, 1.6vw, 1.1rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  margin-top: 1rem;
+  line-height: 1.7;
+  word-break: break-all;
+}
+.binary-display .net-bits  { color: var(--teal); }
+.binary-display .host-bits { color: var(--orange); }
+
+/* ── Tooltip ── */
+.tooltip {
+  position: fixed;
+  background: var(--text);
+  color: white;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.73rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 7px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+  z-index: 200;
+  white-space: nowrap;
+}
+
+/* ══════════════════════════════════════
+   SUBNETTING CARD
+══════════════════════════════════════ */
+
+.subnet-tabs {
+  display: flex;
+  gap: 0.4rem;
+  background: var(--bg);
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  flex: 1;
+  min-width: 120px;
+  padding: 0.5rem 0.8rem;
+  border: none;
+  border-radius: 7px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: var(--muted);
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+.tab-btn.active { background: white; color: var(--teal); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+
+.subnet-input-row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+}
+.subnet-input-row .input-group input {
+  font-size: 1rem;
+}
+.subnet-input-row .input-field-wrap { height: 44px; }
+.subnet-input-row .input-field-wrap input { font-size: 1rem; }
+
+.btn {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0 1.4rem;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--teal); color: white; }
+.btn-primary:hover { background: var(--teal-light); }
+.btn-sm {
+  height: 32px;
+  font-size: 0.75rem;
+  padding: 0 0.9rem;
+  border-radius: 7px;
+}
+.btn-ghost {
+  background: var(--bg);
+  color: var(--muted);
+  border: none;
+}
+.btn-ghost:hover { background: var(--border); color: var(--text); }
+.btn-danger { background: #fee2e2; color: #b91c1c; }
+.btn-danger:hover { background: #fecaca; }
+
+/* Subnet info pills */
+.subnet-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+/* Table */
+.subnet-table-wrap {
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+}
+
+table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+thead tr { background: var(--teal); color: white; }
+th {
+  padding: 0.65rem 1rem;
+  text-align: left;
+  font-size: 0.63rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  white-space: nowrap;
+}
+td { padding: 0.55rem 1rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+tbody tr:nth-child(even) { background: #f8fafc; }
+tbody tr:hover { background: #eef7f9; }
+
+.subnet-idx       { font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+.subnet-network   { color: var(--teal); font-weight: 700; }
+.subnet-broadcast { color: var(--orange); font-weight: 700; }
+
+.range-cell { min-width: 100px; }
+.range-bar  { height: 8px; border-radius: 4px; }
+
+.more-row td {
+  text-align: center; color: var(--muted); font-size: 0.75rem;
+  padding: 0.8rem; font-family: 'Space Grotesk', sans-serif; font-weight: 600;
+}
+.no-subnets {
+  text-align: center; padding: 2.5rem; color: var(--muted);
+  font-size: 0.9rem; font-family: 'Space Grotesk', sans-serif;
+}
+
+/* Map */
+.subnet-map { margin-top: 1.5rem; }
+.subnet-map-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 0.6rem;
+}
+.subnet-map-bar {
+  display: flex;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  gap: 2px;
+}
+.subnet-map-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.58rem;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  transition: filter 0.15s;
+  overflow: hidden;
+  min-width: 2px;
+}
+.subnet-map-seg:hover { filter: brightness(1.18); }
+
+/* ══ VLSM ══ */
+.vlsm-desc {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 1.2rem;
+  line-height: 1.6;
+}
+
+.vlsm-requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.vlsm-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.vlsm-row label {
+  font-size: 0.68rem;
+  color: var(--muted);
+  min-width: 60px;
+}
+
+.vlsm-name-input, .vlsm-hosts-input {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  padding: 0.4rem 0.7rem;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.2s;
+  background: white;
+}
+.vlsm-name-input { width: 160px; }
+.vlsm-hosts-input { width: 90px; text-align: right; }
+.vlsm-name-input:focus, .vlsm-hosts-input:focus { border-color: var(--teal-light); }
+
+.vlsm-add-btn-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.2rem;
+  flex-wrap: wrap;
+}
+
+/* VLSM result */
+.vlsm-result { margin-top: 1.5rem; }
+.vlsm-result-title {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 0.8rem;
+}
+
+.vlsm-warning {
+  background: #fff7ed;
+  border: 2px solid #fed7aa;
+  border-radius: 10px;
+  padding: 0.8rem 1rem;
+  font-size: 0.82rem;
+  color: #92400e;
+  margin-bottom: 1rem;
+}
+
+/* VLSM map with variable widths */
+.vlsm-map-bar {
+  display: flex;
+  height: 44px;
+  border-radius: 10px;
+  overflow: hidden;
+  gap: 2px;
+  margin-bottom: 1.2rem;
+  width: 100%;
+}
+.vlsm-map-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  transition: filter 0.15s;
+  overflow: hidden;
+  min-width: 2px;
+  white-space: nowrap;
+}
+.vlsm-map-seg:hover { filter: brightness(1.18); }
+.vlsm-free-seg {
+  background: #d1d5db;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .card { padding: 1.4rem 1rem; }
+  .bit .bit-val { font-size: 0.62rem; }
+  .bit { height: 42px; }
+  .dot-sep { width: 8px; font-size: 0.9rem; }
+  .tab-btn { font-size: 0.72rem; padding: 0.4rem 0.5rem; }
+  th, td { padding: 0.45rem 0.6rem; font-size: 0.74rem; }
+}
+</style>
+</head>
+<body>
+
+<h1>IP Address &amp; CIDR Visualizer</h1>
+
+<!-- ── Card 1: Bit Visualizer ── -->
+<div class="card">
+  <div class="card-title">IP Address &amp; Bit Breakdown</div>
+
+  <div class="inputs">
+    <div class="input-group ip-group">
+      <label for="ip">IP Address</label>
+      <div class="input-field-wrap" id="ip-wrap">
+        <input type="text" id="ip" value="192.168.1.0" placeholder="e.g. 10.0.0.1" maxlength="15" autocomplete="off" />
+      </div>
+      <div class="error-msg" id="ip-err"></div>
+    </div>
+    <div class="input-group cidr-group">
+      <label for="cidr">CIDR Prefix</label>
+      <div class="input-field-wrap">
+        <span class="slash-prefix">/</span>
+        <input type="number" id="cidr" value="24" min="0" max="32" />
+      </div>
+    </div>
+  </div>
+
+  <div class="summary" id="summary"></div>
+
+  <div class="bit-section">
+    <div class="bit-section-label">Bit Breakdown — click any bit to toggle</div>
+    <div class="bit-bar-scaler">
+      <div class="bit-bar" id="bit-bar"></div>
+    </div>
+    <div class="binary-display" id="binary-display"></div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-box network"></div>Network bits (fixed by mask)</div>
+    <div class="legend-item"><div class="legend-box host"></div>Host bits (changeable)</div>
+  </div>
+</div>
+
+<!-- ── Card 2: Subnetting ── -->
+<div class="card">
+  <div class="card-title">Subnetting Calculator</div>
+
+  <div class="subnet-tabs">
+    <button class="tab-btn active" id="tab-count"   onclick="setMode('count')">By Number of Subnets</button>
+    <button class="tab-btn"        id="tab-hosts"   onclick="setMode('hosts')">By Hosts per Subnet</button>
+    <button class="tab-btn"        id="tab-newcidr" onclick="setMode('newcidr')">By New Prefix Length</button>
+    <button class="tab-btn"        id="tab-vlsm"    onclick="setMode('vlsm')">Variable (VLSM)</button>
+  </div>
+
+  <!-- Fixed subnet modes -->
+  <div id="fixed-subnet-ui">
+    <div class="subnet-input-row">
+      <div class="input-group" id="input-count-group">
+        <label>Number of Subnets</label>
+        <div class="input-field-wrap">
+          <input type="number" id="input-count" value="4" min="1" max="65536" />
+        </div>
+      </div>
+      <div class="input-group" id="input-hosts-group" style="display:none">
+        <label>Hosts per Subnet</label>
+        <div class="input-field-wrap">
+          <input type="number" id="input-hosts" value="50" min="1" max="16777214" />
+        </div>
+      </div>
+      <div class="input-group" id="input-newcidr-group" style="display:none">
+        <label>New Prefix Length</label>
+        <div class="input-field-wrap">
+          <span class="slash-prefix">/</span>
+          <input type="number" id="input-newcidr" value="26" min="1" max="32" style="width:60px;text-align:center;" />
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="calcSubnets()">Calculate</button>
+    </div>
+
+    <div class="subnet-info" id="subnet-info"></div>
+
+    <div class="subnet-table-wrap" id="subnet-table-wrap">
+      <div class="no-subnets">Enter parameters above and click Calculate.</div>
+    </div>
+
+    <div class="subnet-map" id="subnet-map" style="display:none">
+      <div class="subnet-map-label">Address Space Map</div>
+      <div class="subnet-map-bar" id="subnet-map-bar"></div>
+    </div>
+  </div>
+
+  <!-- VLSM mode -->
+  <div id="vlsm-ui" style="display:none">
+    <p class="vlsm-desc">
+      <strong>VLSM (Variable Length Subnet Masking)</strong> lets you carve subnets of different sizes from your address space.
+      Add each subnet's name and required host count — subnets are allocated largest-first to minimize waste.
+    </p>
+
+    <div class="vlsm-requirements" id="vlsm-rows"></div>
+
+    <div class="vlsm-add-btn-row">
+      <button class="btn btn-ghost btn-sm" onclick="addVLSMRow()">+ Add Subnet</button>
+      <button class="btn btn-primary btn-sm" onclick="calcVLSM()">Calculate VLSM</button>
+      <button class="btn btn-ghost btn-sm" onclick="clearVLSM()">Clear All</button>
+    </div>
+
+    <div class="vlsm-result" id="vlsm-result" style="display:none"></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+/* ════════════════════════════════════════
+   UTILITIES
+════════════════════════════════════════ */
+const WEIGHTS = [128,64,32,16,8,4,2,1];
+
+function parseIP(str) {
+  const parts = str.trim().split('.');
+  if (parts.length !== 4) return null;
+  const nums = parts.map(Number);
+  for (let i = 0; i < 4; i++) if (isNaN(nums[i]) || nums[i]<0 || nums[i]>255) return null;
+  return nums;
+}
+function ipToInt(o)   { return (o[0]<<24|o[1]<<16|o[2]<<8|o[3])>>>0; }
+function intToOcts(n) { return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255]; }
+function octsToStr(o) { return o.join('.'); }
+function toBin8(n)    { return n.toString(2).padStart(8,'0'); }
+
+const PALETTE = [
+  '#1a6b7c','#2a8fa6','#3aabca','#1d8a6b','#27a685','#5b9bd5',
+  '#d4622a','#e8824a','#b34a1a','#c8973e','#8a5070','#5a4a8c',
+  '#7a6aac','#4a7a5c','#6a9a7c','#3a6aac','#a86c2a','#c45a6a',
+  '#2d6a4f','#457b9d','#e63946','#2a9d8f','#e9c46a','#f4a261',
+];
+
+/* ════════════════════════════════════════
+   CARD 1 — BIT VISUALIZER
+════════════════════════════════════════ */
+const ipInput    = document.getElementById('ip');
+const cidrInput  = document.getElementById('cidr');
+const bitBar     = document.getElementById('bit-bar');
+const binDisplay = document.getElementById('binary-display');
+const summaryEl  = document.getElementById('summary');
+const tooltip    = document.getElementById('tooltip');
+const ipWrap     = document.getElementById('ip-wrap');
+const ipErr      = document.getElementById('ip-err');
+
+let currentOcts = [192,168,1,0];
+let currentCidr = 24;
+
+function render() {
+  const octs = currentOcts, cidr = currentCidr;
+  const maskInt  = cidr===0 ? 0 : (0xFFFFFFFF<<(32-cidr))>>>0;
+  const maskOcts = intToOcts(maskInt);
+  const ipInt    = ipToInt(octs);
+  const netInt   = (ipInt & maskInt)>>>0;
+  const netOcts  = intToOcts(netInt);
+  const hBits    = 32-cidr;
+  const broadInt = (netInt|((1<<hBits)-1))>>>0;
+  const hosts    = hBits>=2 ? Math.pow(2,hBits)-2 : hBits===1 ? 0 : 1;
+
+  summaryEl.innerHTML = `
+    <div class="pill teal"><div class="pill-label">Subnet Mask</div><div class="pill-value">${octsToStr(maskOcts)}</div></div>
+    <div class="pill teal"><div class="pill-label">Network Address</div><div class="pill-value">${octsToStr(netOcts)}</div></div>
+    <div class="pill"><div class="pill-label">Broadcast</div><div class="pill-value">${octsToStr(intToOcts(broadInt))}</div></div>
+    <div class="pill orange"><div class="pill-label">Usable Hosts</div><div class="pill-value">${hosts.toLocaleString()}</div></div>
+  `;
+
+  bitBar.innerHTML = '';
+  octs.forEach((oct, oi) => {
+    if (oi > 0) {
+      const sep = document.createElement('div');
+      sep.className='dot-sep'; sep.textContent='.';
+      bitBar.appendChild(sep);
+    }
+    const grp = document.createElement('div');
+    grp.className='octet-group';
+    WEIGHTS.forEach((w, wi) => {
+      const bitIdx=oi*8+wi, isNet=bitIdx<cidr, val=(oct&w)?1:0;
+      const b=document.createElement('div');
+      b.className=`bit ${isNet?'network':'host'}`;
+      b.innerHTML=`<span class="bit-val">${val}</span><span class="bit-weight">${w}</span>`;
+      b.dataset.oct=oi; b.dataset.weight=w; b.dataset.bitIdx=bitIdx;
+      b.addEventListener('click',()=>{
+        currentOcts[+b.dataset.oct]^=+b.dataset.weight;
+        ipInput.value=currentOcts.join('.'); render();
+      });
+      b.addEventListener('mousemove',e=>{
+        tooltip.style.opacity='1';
+        tooltip.style.left=(e.clientX+14)+'px'; tooltip.style.top=(e.clientY-32)+'px';
+        tooltip.textContent=`Bit ${+b.dataset.bitIdx+1} · Weight ${w} · ${+b.dataset.bitIdx<currentCidr?'Network':'Host'} bit`;
+      });
+      b.addEventListener('mouseleave',()=>{ tooltip.style.opacity='0'; });
+      grp.appendChild(b);
+    });
+    bitBar.appendChild(grp);
+  });
+
+  const fullBin=octs.map(toBin8).join('');
+  let dh='';
+  for(let i=0;i<32;i++){
+    if(i>0&&i%8===0) dh+='<span style="color:#1a1a2e">.</span>';
+    dh+=`<span class="${i<cidr?'net-bits':'host-bits'}">${fullBin[i]}</span>`;
+  }
+  binDisplay.innerHTML=dh;
+}
+
+ipInput.addEventListener('input',()=>{
+  const p=parseIP(ipInput.value);
+  if(!p){ ipWrap.classList.add('error'); ipErr.textContent='Enter a valid IPv4 address'; return; }
+  ipWrap.classList.remove('error'); ipErr.textContent='';
+  currentOcts=p; render();
+});
+cidrInput.addEventListener('input',()=>{
+  let v=parseInt(cidrInput.value); if(isNaN(v))v=0;
+  currentCidr=Math.max(0,Math.min(32,v)); render();
+});
+
+/* ════════════════════════════════════════
+   CARD 2 — SUBNETTING
+════════════════════════════════════════ */
+let subnetMode='count';
+
+function setMode(m) {
+  subnetMode=m;
+  ['count','hosts','newcidr'].forEach(k=>{
+    document.getElementById(`input-${k}-group`).style.display=k===m?'':'none';
+    document.getElementById(`tab-${k}`).classList.toggle('active',k===m);
+  });
+  document.getElementById('tab-vlsm').classList.toggle('active',m==='vlsm');
+  document.getElementById('fixed-subnet-ui').style.display=m==='vlsm'?'none':'';
+  document.getElementById('vlsm-ui').style.display=m==='vlsm'?'':'none';
+}
+
+function getNetBase() {
+  const maskInt=currentCidr===0?0:(0xFFFFFFFF<<(32-currentCidr))>>>0;
+  return (ipToInt(currentOcts)&maskInt)>>>0;
+}
+
+/* ── Fixed subnetting ── */
+function calcSubnets() {
+  const cidr=currentCidr, netBase=getNetBase();
+  let newCidr;
+  if(subnetMode==='count'){
+    const n=parseInt(document.getElementById('input-count').value)||1;
+    newCidr=cidr+Math.ceil(Math.log2(Math.max(n,2)));
+  } else if(subnetMode==='hosts'){
+    const h=parseInt(document.getElementById('input-hosts').value)||1;
+    newCidr=32-Math.ceil(Math.log2(h+2));
+    if(newCidr<cidr)newCidr=cidr;
+  } else {
+    newCidr=parseInt(document.getElementById('input-newcidr').value)||(cidr+1);
+  }
+  newCidr=Math.max(cidr,Math.min(32,newCidr));
+
+  const subnetBits=newCidr-cidr;
+  const numSubnets=Math.pow(2,subnetBits);
+  const subnetSize=Math.pow(2,32-newCidr);
+  const usableHosts=subnetSize>=2?subnetSize-2:0;
+  const newMaskInt=newCidr===0?0:(0xFFFFFFFF<<(32-newCidr))>>>0;
+
+  document.getElementById('subnet-info').innerHTML=`
+    <div class="pill teal"><div class="pill-label">New Prefix</div><div class="pill-value">/${newCidr}</div></div>
+    <div class="pill teal"><div class="pill-label">New Mask</div><div class="pill-value">${octsToStr(intToOcts(newMaskInt))}</div></div>
+    <div class="pill"><div class="pill-label">Total Subnets</div><div class="pill-value">${numSubnets.toLocaleString()}</div></div>
+    <div class="pill orange"><div class="pill-label">Hosts / Subnet</div><div class="pill-value">${usableHosts.toLocaleString()}</div></div>
+    <div class="pill"><div class="pill-label">Subnet Size</div><div class="pill-value">${subnetSize.toLocaleString()} IPs</div></div>
+  `;
+
+  const MAX=256, show=Math.min(numSubnets,MAX);
+  let rows='';
+  for(let i=0;i<show;i++){
+    const base=(netBase+i*subnetSize)>>>0;
+    const broad=(base+subnetSize-1)>>>0;
+    const first=subnetSize>=2?(base+1)>>>0:base;
+    const last=subnetSize>=2?(broad-1)>>>0:broad;
+    const color=PALETTE[i%PALETTE.length];
+    rows+=`<tr>
+      <td class="subnet-idx">${i}</td>
+      <td class="subnet-network">${octsToStr(intToOcts(base))}/${newCidr}</td>
+      <td>${octsToStr(intToOcts(first))}</td>
+      <td>${octsToStr(intToOcts(last))}</td>
+      <td class="subnet-broadcast">${octsToStr(intToOcts(broad))}</td>
+      <td>${usableHosts.toLocaleString()}</td>
+      <td class="range-cell"><div class="range-bar" style="background:${color}"></div></td>
+    </tr>`;
+  }
+  if(numSubnets>MAX) rows+=`<tr class="more-row"><td colspan="7">… and ${(numSubnets-MAX).toLocaleString()} more (showing first ${MAX})</td></tr>`;
+
+  document.getElementById('subnet-table-wrap').innerHTML=`
+    <table>
+      <thead><tr>
+        <th>#</th><th>Network</th><th>First Host</th>
+        <th>Last Host</th><th>Broadcast</th><th>Usable Hosts</th>
+        <th style="min-width:90px">Range</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
+  const mapWrap=document.getElementById('subnet-map');
+  const mapBar=document.getElementById('subnet-map-bar');
+  mapWrap.style.display='';
+  mapBar.innerHTML='';
+  const mapCount=Math.min(numSubnets,128);
+  for(let i=0;i<mapCount;i++){
+    const base=(netBase+i*subnetSize)>>>0;
+    const color=PALETTE[i%PALETTE.length];
+    const seg=document.createElement('div');
+    seg.className='subnet-map-seg';
+    seg.style.background=color;
+    if(mapCount<=32) seg.textContent=i;
+    seg.addEventListener('mousemove',e=>{
+      tooltip.style.opacity='1';
+      tooltip.style.left=(e.clientX+14)+'px'; tooltip.style.top=(e.clientY-32)+'px';
+      tooltip.textContent=`Subnet ${i} · ${octsToStr(intToOcts(base))}/${newCidr} · ${usableHosts} hosts`;
+    });
+    seg.addEventListener('mouseleave',()=>{ tooltip.style.opacity='0'; });
+    mapBar.appendChild(seg);
+  }
+}
+
+/* ════════════════════════════════════════
+   VLSM
+════════════════════════════════════════ */
+let vlsmRowId=0;
+let vlsmRows=[];
+
+function addVLSMRow(name='', hosts='') {
+  const id=vlsmRowId++;
+  vlsmRows.push(id);
+  const container=document.getElementById('vlsm-rows');
+  const row=document.createElement('div');
+  row.className='vlsm-row';
+  row.id=`vlsm-row-${id}`;
+  row.innerHTML=`
+    <input class="vlsm-name-input" id="vlsm-name-${id}" type="text" placeholder="Subnet name (e.g. HQ LAN)" value="${name}" />
+    <input class="vlsm-hosts-input" id="vlsm-hosts-${id}" type="number" placeholder="Hosts" value="${hosts}" min="1" max="16777214" />
+    <span style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace" id="vlsm-cidr-hint-${id}"></span>
+    <button class="btn btn-danger btn-sm" onclick="removeVLSMRow(${id})">✕</button>
+  `;
+  container.appendChild(row);
+
+  // Live hint
+  document.getElementById(`vlsm-hosts-${id}`).addEventListener('input', ()=>updateVLSMHint(id));
+  updateVLSMHint(id);
+}
+
+function updateVLSMHint(id) {
+  const h=parseInt(document.getElementById(`vlsm-hosts-${id}`).value)||0;
+  const hint=document.getElementById(`vlsm-cidr-hint-${id}`);
+  if(h<1){ hint.textContent=''; return; }
+  const bits=Math.ceil(Math.log2(h+2));
+  const cidr=32-bits;
+  const size=Math.pow(2,bits);
+  hint.textContent=`→ /${cidr} (${size} IPs, ${size-2} usable)`;
+}
+
+function removeVLSMRow(id) {
+  const el=document.getElementById(`vlsm-row-${id}`);
+  if(el) el.remove();
+  vlsmRows=vlsmRows.filter(r=>r!==id);
+}
+
+function clearVLSM() {
+  document.getElementById('vlsm-rows').innerHTML='';
+  vlsmRows=[];
+  vlsmRowId=0;
+  document.getElementById('vlsm-result').style.display='none';
+}
+
+function calcVLSM() {
+  const cidr=currentCidr;
+  const netBase=getNetBase();
+  const totalSpace=Math.pow(2,32-cidr);
+
+  // Collect requirements
+  const reqs=[];
+  for(const id of vlsmRows){
+    const nameEl=document.getElementById(`vlsm-name-${id}`);
+    const hostsEl=document.getElementById(`vlsm-hosts-${id}`);
+    if(!nameEl||!hostsEl) continue;
+    const h=parseInt(hostsEl.value)||0;
+    if(h<1) continue;
+    const bits=Math.ceil(Math.log2(h+2));
+    const snCidr=Math.max(cidr,32-bits);
+    const size=Math.pow(2,32-snCidr);
+    reqs.push({ id, name:nameEl.value||`Subnet ${id}`, hosts:h, cidr:snCidr, size });
+  }
+
+  if(reqs.length===0){
+    alert('Add at least one subnet with a host count.');
+    return;
+  }
+
+  // Sort largest-first (VLSM best practice)
+  reqs.sort((a,b)=>b.size-a.size);
+
+  // Allocate
+  let cursor=netBase;
+  const allocated=[];
+  let overflow=false;
+
+  for(const req of reqs){
+    // Align cursor to subnet boundary
+    if(cursor % req.size !== 0){
+      cursor = (Math.floor(cursor/req.size)+1)*req.size;
+    }
+    const end=(cursor+req.size)>>>0;
+    // Check overflow
+    if((cursor>>>0) < netBase || end > netBase+totalSpace){
+      overflow=true;
+      allocated.push({...req, base:null, overflow:true});
+    } else {
+      allocated.push({...req, base:cursor>>>0, overflow:false});
+      cursor=end;
+    }
+  }
+
+  const usedSpace=cursor-netBase;
+  const freeSpace=totalSpace-usedSpace;
+
+  // Build result HTML
+  const resultEl=document.getElementById('vlsm-result');
+  resultEl.style.display='';
+
+  let html='';
+
+  if(overflow){
+    html+=`<div class="vlsm-warning">⚠ Not enough address space for all subnets. Some could not be allocated — consider using a smaller CIDR prefix (e.g. /${cidr-1}).</div>`;
+  }
+
+  // Summary pills
+  const totalReqHosts=reqs.reduce((a,r)=>a+r.size,0);
+  html+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:1.2rem;">
+    <div class="pill teal"><div class="pill-label">Subnets Allocated</div><div class="pill-value">${allocated.filter(a=>!a.overflow).length} / ${allocated.length}</div></div>
+    <div class="pill"><div class="pill-label">Space Used</div><div class="pill-value">${Math.min(usedSpace,totalSpace).toLocaleString()} IPs</div></div>
+    <div class="pill orange"><div class="pill-label">Space Free</div><div class="pill-value">${Math.max(freeSpace,0).toLocaleString()} IPs</div></div>
+    <div class="pill"><div class="pill-label">Efficiency</div><div class="pill-value">${Math.round(Math.min(usedSpace/totalSpace,1)*100)}%</div></div>
+  </div>`;
+
+  // Visual map — proportional widths
+  const goodAllocs=allocated.filter(a=>!a.overflow);
+  if(goodAllocs.length>0){
+    html+=`<div class="subnet-map-label">Address Space Map (proportional)</div>
+    <div class="vlsm-map-bar" id="vlsm-map-bar-inner">`;
+    goodAllocs.forEach((a,i)=>{
+      const pct=(a.size/totalSpace*100).toFixed(2);
+      const color=PALETTE[i%PALETTE.length];
+      const label=a.size>=totalSpace/16 ? a.name : '';
+      html+=`<div class="vlsm-map-seg" style="flex:${pct};background:${color}"
+        onmousemove="showTT(event,'${a.name} · ${octsToStr(intToOcts(a.base))}/${a.cidr} · ${(a.size-2).toLocaleString()} usable hosts')"
+        onmouseleave="hideTT()">${label}</div>`;
+    });
+    if(freeSpace>0){
+      const pct=(freeSpace/totalSpace*100).toFixed(2);
+      html+=`<div class="vlsm-map-seg vlsm-free-seg" style="flex:${pct};color:#6b7280"
+        onmousemove="showTT(event,'Free · ${freeSpace.toLocaleString()} IPs')"
+        onmouseleave="hideTT()">${freeSpace>=totalSpace/8?'Free':''}</div>`;
+    }
+    html+=`</div>`;
+  }
+
+  // Table
+  html+=`<div class="vlsm-result-title" style="margin-top:1.2rem">Allocation Table</div>
+  <div class="subnet-table-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Name</th><th>Req. Hosts</th><th>Network</th>
+      <th>First Host</th><th>Last Host</th><th>Broadcast</th>
+      <th>Usable</th><th>Mask</th><th>Status</th>
+    </tr></thead>
+    <tbody>`;
+
+  allocated.forEach((a,i)=>{
+    const color=PALETTE[i%PALETTE.length];
+    if(a.overflow){
+      html+=`<tr>
+        <td class="subnet-idx">${i+1}</td>
+        <td>${a.name}</td>
+        <td>${a.hosts.toLocaleString()}</td>
+        <td colspan="6" style="color:#b91c1c;font-weight:700;">— Could not allocate (insufficient space)</td>
+        <td><span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:5px;font-size:0.7rem;font-weight:700;">FAILED</span></td>
+      </tr>`;
+    } else {
+      const broad=(a.base+a.size-1)>>>0;
+      const first=(a.base+1)>>>0;
+      const last=(broad-1)>>>0;
+      const usable=a.size>=2?a.size-2:0;
+      const maskInt=a.cidr===0?0:(0xFFFFFFFF<<(32-a.cidr))>>>0;
+      html+=`<tr>
+        <td class="subnet-idx">${i+1}</td>
+        <td style="font-weight:700;color:${color}">${a.name}</td>
+        <td>${a.hosts.toLocaleString()}</td>
+        <td class="subnet-network">${octsToStr(intToOcts(a.base))}/${a.cidr}</td>
+        <td>${octsToStr(intToOcts(first))}</td>
+        <td>${octsToStr(intToOcts(last))}</td>
+        <td class="subnet-broadcast">${octsToStr(intToOcts(broad))}</td>
+        <td>${usable.toLocaleString()}</td>
+        <td>${octsToStr(intToOcts(maskInt))}</td>
+        <td><span style="background:#d1fae5;color:#065f46;padding:2px 8px;border-radius:5px;font-size:0.7rem;font-weight:700;">OK</span></td>
+      </tr>`;
+    }
+  });
+
+  html+=`</tbody></table></div>`;
+  resultEl.innerHTML=html;
+}
+
+function showTT(e,text){
+  tooltip.style.opacity='1';
+  tooltip.style.left=(e.clientX+14)+'px'; tooltip.style.top=(e.clientY-32)+'px';
+  tooltip.textContent=text;
+}
+function hideTT(){ tooltip.style.opacity='0'; }
+
+/* ── Seed VLSM with sample rows ── */
+function initVLSM(){
+  addVLSMRow('HQ LAN','50');
+  addVLSMRow('Branch A','25');
+  addVLSMRow('Servers','10');
+  addVLSMRow('Point-to-Point','2');
+}
+
+initVLSM();
+render();
+</script>
+</body>
+</html>
